@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cost Analysis — AI Voice Collection Agent</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a222c;
+      --panel-2: #232d3a;
+      --text: #e8eef4;
+      --muted: #93a4b5;
+      --line: #2e3b4a;
+      --accent: #3db8a0;
+      --accent-2: #5b8def;
+      --warn: #e6a23c;
+      --danger: #e05c5c;
+      --ok: #4caf7a;
+      --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: radial-gradient(1200px 600px at 90% -10%, #1b2438 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 40px 24px 80px; }
+    h1 { font-size: 1.9rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 { font-size: 1.2rem; margin: 36px 0 14px; }
+    h3 { font-size: 1rem; margin: 20px 0 10px; color: #d5dee8; }
+    .sub { color: var(--muted); margin: 0 0 28px; max-width: 72ch; }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #243043;
+      color: var(--accent-2);
+      border: 1px solid #35507a;
+      margin-bottom: 14px;
+    }
+    .grid { display: grid; gap: 14px; }
+    .grid-4 { grid-template-columns: repeat(4, 1fr); }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 900px) {
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card .label { color: var(--muted); font-size: 0.82rem; }
+    .card .value { font-size: 1.4rem; font-weight: 650; margin-top: 4px; font-family: var(--mono); }
+    .card .hint { color: var(--muted); font-size: 0.8rem; margin-top: 6px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 10px 0 18px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.9rem;
+      vertical-align: top;
+    }
+    th { background: var(--panel-2); color: #c9d5e1; font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    td.num, th.num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .danger { color: var(--danger); }
+    .note {
+      background: #1b2430;
+      border-left: 3px solid var(--warn);
+      padding: 12px 14px;
+      margin: 16px 0;
+      color: #c5d1de;
+      font-size: 0.92rem;
+    }
+    .stack { margin-top: 8px; }
+    .stack-row {
+      display: grid;
+      grid-template-columns: 160px 1fr 90px;
+      gap: 10px;
+      align-items: center;
+      margin: 7px 0;
+      font-size: 0.88rem;
+    }
+    .bar {
+      height: 16px;
+      background: #12181f;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+    .bar > span { display: block; height: 100%; }
+    .formula {
+      background: #12181f;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      white-space: pre-wrap;
+      color: #d7e2ee;
+      overflow-x: auto;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin: 12px 0 8px;
+    }
+    @media (max-width: 800px) { .controls { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+    input[type="range"] { width: 100%; }
+    .control-val { font-family: var(--mono); color: var(--accent); font-size: 0.92rem; }
+    .footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; }
+    a { color: var(--accent-2); }
+    .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      margin-left: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge">Illustrative planning model · replace with quoted GCP / carrier rates</div>
+    <h1>Cost Analysis</h1>
+    <p class="sub">
+      Monthly unit-economics model for the AI Voice Collection Agent on GCP.
+      All dollar figures are <strong>planning hypotheses</strong> derived from the README assumptions
+      (100M dial attempts, 35% answer rate, 3-minute AHT). They are for interview discussion,
+      not a procurement quote.
+    </p>
+
+    <div class="grid grid-4">
+      <div class="card">
+        <div class="label">Dial attempts / month</div>
+        <div class="value">100M</div>
+        <div class="hint">Includes unanswered attempts</div>
+      </div>
+      <div class="card">
+        <div class="label">Connected calls</div>
+        <div class="value">35M</div>
+        <div class="hint">@ 35% answer rate</div>
+      </div>
+      <div class="card">
+        <div class="label">Connected minutes</div>
+        <div class="value">105M</div>
+        <div class="hint">@ 3 min average AHT</div>
+      </div>
+      <div class="card">
+        <div class="label">Avg concurrency</div>
+        <div class="value">~5.8k</div>
+        <div class="hint">10h/day window · 150k is stress</div>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Important:</strong> Telephony usually dominates total cost at this scale.
+      AI/GPU cost is the second largest lever and is highly sensitive to model routing
+      (how often the large model is used). Treat every number below as a sensitivity baseline.
+    </div>
+
+    <h2>1. Demand model</h2>
+    <div class="formula">connected_calls     = 100,000,000 × 0.35 = 35,000,000
+connected_minutes   = 35,000,000 × 3 = 105,000,000
+calling_window_sec  = 10 × 3600 × 30 = 1,080,000
+avg_start_rate      = 35,000,000 / 1,080,000 ≈ 32.4 connected calls/sec
+avg_concurrency     = 32.4 × 180 ≈ 5,833</div>
+
+    <h2>2. Interactive cost calculator</h2>
+    <p class="muted">Adjust the main cost drivers. Totals update live in this page.</p>
+
+    <div class="card">
+      <div class="controls">
+        <div>
+          <label>SIP cost per connected minute (USD)</label>
+          <input id="sipRate" type="range" min="0.005" max="0.04" step="0.001" value="0.012" />
+          <div class="control-val" id="sipRateVal">$0.012</div>
+        </div>
+        <div>
+          <label>Primary LLM route fraction</label>
+          <input id="llmFrac" type="range" min="0.05" max="0.6" step="0.01" value="0.20" />
+          <div class="control-val" id="llmFracVal">20%</div>
+        </div>
+        <div>
+          <label>GPU $/hour (effective blended ASR/LLM/TTS)</label>
+          <input id="gpuHour" type="range" min="1" max="12" step="0.1" value="3.5" />
+          <div class="control-val" id="gpuHourVal">$3.50</div>
+        </div>
+        <div>
+          <label>Warm GPU capacity (GPU-hours / month)</label>
+          <input id="gpuHours" type="range" min="20000" max="200000" step="1000" value="72000" />
+          <div class="control-val" id="gpuHoursVal">72,000</div>
+        </div>
+      </div>
+
+      <div class="grid grid-3" style="margin-top:18px;">
+        <div class="card" style="background:var(--panel-2);">
+          <div class="label">Estimated monthly total</div>
+          <div class="value" id="totalCost">—</div>
+        </div>
+        <div class="card" style="background:var(--panel-2);">
+          <div class="label">Cost / connected minute</div>
+          <div class="value" id="perMin">—</div>
+        </div>
+        <div class="card" style="background:var(--panel-2);">
+          <div class="label">Cost / dial attempt</div>
+          <div class="value" id="perAttempt">—</div>
+        </div>
+      </div>
+
+      <div class="stack" id="breakdownBars" style="margin-top:18px;"></div>
+    </div>
+
+    <h2>3. Baseline cost breakdown <span class="tag">default slider values</span></h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Sizing basis</th>
+          <th class="num">Illustrative $/mo</th>
+          <th class="num">Share</th>
+        </tr>
+      </thead>
+      <tbody id="breakdownTable"></tbody>
+    </table>
+
+    <h2>4. Unit economics</h2>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3 style="margin-top:0;">Primary metrics</h3>
+        <table>
+          <tbody>
+            <tr><td>Cost / dial attempt</td><td class="num" id="uAttempt">—</td></tr>
+            <tr><td>Cost / connected call</td><td class="num" id="uCall">—</td></tr>
+            <tr><td>Cost / connected minute</td><td class="num" id="uMin">—</td></tr>
+            <tr><td>Cost / valid PTP <span class="muted">(if 8% of connected)</span></td><td class="num" id="uPtp">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Business interpretation</h3>
+        <p class="muted">
+          A collections platform is viable only if cost per realized recovery is below
+          the expected collection lift attributable to AI. Track:
+        </p>
+        <ul>
+          <li>Cost per valid PTP</li>
+          <li>Cost per payment received within PTP window</li>
+          <li>Human-agent minutes avoided</li>
+          <li>Compliance / complaint cost avoided</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>5. GPU sizing method (linked to cost)</h2>
+    <p class="muted">From the capacity doc — stress-envelope illustration, not the operating baseline:</p>
+    <div class="formula">AI turns/sec            = 150,000 / 15 = 10,000
+primary LLM req/sec     = 10,000 × route_fraction
+output tokens/sec       = primary_req/sec × 35
+deployments             = tokens/sec / 1,500 × 1.30
+operating GPU hours/mo ≈ warm_replicas × GPUs_per_replica × 730</div>
+    <p class="muted">
+      For the <strong>expected</strong> ~5.8k concurrency case, GPU demand is roughly
+      <strong>5.8k / 150k ≈ 3.9%</strong> of the stress figure before campaign peaking and headroom —
+      which is why pacing and model routing dominate monthly spend more than the 150k ceiling.
+    </p>
+
+    <h2>6. Cost optimization order</h2>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Lever</th><th>Why it matters</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Campaign pacing</td><td>Reduces warm GPU and SIP oversubscription</td></tr>
+        <tr><td>2</td><td>Route simple turns to rules / small models</td><td>Cuts large-model GPU hours</td></tr>
+        <tr><td>3</td><td>Shorter prompts + structured memory</td><td>Lower prefill cost and TTFT</td></tr>
+        <tr><td>4</td><td>TTS phrase cache</td><td>Avoid regenerating “Thank you / Please hold”</td></tr>
+        <tr><td>5</td><td>Quantization after quality gates</td><td>More streams per GPU</td></tr>
+        <tr><td>6</td><td>Reserved GPU capacity for baseline</td><td>Predictable pricing</td></tr>
+        <tr><td>7</td><td>Spot only for offline eval / batch</td><td>Never for live calls without fallback</td></tr>
+        <tr><td>8</td><td>Negotiate SIP rates &amp; answer-rate quality</td><td>Telephony is usually #1 cost</td></tr>
+      </tbody>
+    </table>
+
+    <h2>7. Self-hosted vs managed API (qualitative)</h2>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3 style="margin-top:0;">Self-hosted (this design)</h3>
+        <ul>
+          <li>Better $/token at high steady volume</li>
+          <li>Data residency control</li>
+          <li>Custom Indic fine-tunes / pronunciation</li>
+          <li>Requires GPU ops, reservations, warm pools</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Managed API</h3>
+        <ul>
+          <li>Faster to start; less ops burden</li>
+          <li>Can be cheaper at low volume</li>
+          <li>Harder for PII / residency constraints</li>
+          <li>Burst pricing and rate limits at 100M scale</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>8. Interview takeaway</h2>
+    <div class="note" style="border-left-color: var(--accent);">
+      At 100M dial attempts, <strong>SIP minutes</strong> and <strong>GPU routing efficiency</strong>
+      decide unit economics. The architecture keeps the large model off the hot path for most turns,
+      sizes warm capacity to the paced operating load (~5.8k concurrency), and treats 150k as a
+      stress ceiling rather than a monthly average. Replace slider defaults with vendor quotes before
+      any budget commitment.
+    </div>
+
+    <div class="footer">
+      AI Voice Collection Agent · Cost Analysis · Planning document ·
+      <a href="latency-analysis.html">Latency analysis</a> ·
+      <a href="../README.md">README</a>
+    </div>
+  </div>
+
+  <script>
+    const CONNECTED_MINUTES = 105_000_000;
+    const ATTEMPTS = 100_000_000;
+    const CONNECTED_CALLS = 35_000_000;
+    const PTP_RATE = 0.08; // planning assumption for unit metric only
+
+    const fixed = {
+      media: 85000,       // LiveKit/GKE media plane
+      gkeCpu: 55000,      // orchestrator + APIs
+      data: 70000,        // AlloyDB + Redis + Bigtable + BQ
+      storage: 25000,     // recordings + artifacts
+      messaging: 12000,   // Pub/Sub
+      observability: 15000,
+      drWarm: 40000       // DR / warm non-GPU overhead share
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function money(n) {
+      return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+    }
+    function money2(n) {
+      return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
+    }
+
+    function compute() {
+      const sipRate = Number($("sipRate").value);
+      const llmFrac = Number($("llmFrac").value);
+      const gpuHour = Number($("gpuHour").value);
+      const gpuHours = Number($("gpuHours").value);
+
+      $("sipRateVal").textContent = `$${sipRate.toFixed(3)}`;
+      $("llmFracVal").textContent = `${Math.round(llmFrac * 100)}%`;
+      $("gpuHourVal").textContent = `$${gpuHour.toFixed(2)}`;
+      $("gpuHoursVal").textContent = gpuHours.toLocaleString();
+
+      // Scale GPU hours slightly with LLM route fraction around the default 0.20
+      const gpuScale = 0.7 + (llmFrac / 0.20) * 0.3;
+      const gpuCost = gpuHours * gpuScale * gpuHour;
+      const sipCost = CONNECTED_MINUTES * sipRate;
+
+      const rows = [
+        { name: "Telephony (SIP)", amount: sipCost, color: "#e6a23c" },
+        { name: "GPU inference (ASR/LLM/TTS)", amount: gpuCost, color: "#3db8a0" },
+        { name: "Media / voice plane", amount: fixed.media, color: "#5b8def" },
+        { name: "GKE CPU (orchestrator/APIs)", amount: fixed.gkeCpu, color: "#7a6cf0" },
+        { name: "Managed data stores", amount: fixed.data, color: "#93a4b5" },
+        { name: "Storage (recordings)", amount: fixed.storage, color: "#6f8194" },
+        { name: "Messaging + observability", amount: fixed.messaging + fixed.observability, color: "#4caf7a" },
+        { name: "DR / reserved overhead", amount: fixed.drWarm, color: "#c27d1f" }
+      ];
+
+      const total = rows.reduce((s, r) => s + r.amount, 0);
+
+      $("totalCost").textContent = money(total);
+      $("perMin").textContent = money2(total / CONNECTED_MINUTES);
+      $("perAttempt").textContent = money2(total / ATTEMPTS);
+      $("uAttempt").textContent = money2(total / ATTEMPTS);
+      $("uCall").textContent = money2(total / CONNECTED_CALLS);
+      $("uMin").textContent = money2(total / CONNECTED_MINUTES);
+      $("uPtp").textContent = money2(total / (CONNECTED_CALLS * PTP_RATE));
+
+      const bars = rows.map(r => {
+        const pct = (r.amount / total) * 100;
+        return `<div class="stack-row">
+          <div>${r.name}</div>
+          <div class="bar"><span style="width:${pct}%; background:${r.color};"></span></div>
+          <div class="num mono">${pct.toFixed(1)}%</div>
+        </div>`;
+      }).join("");
+      $("breakdownBars").innerHTML = bars;
+
+      $("breakdownTable").innerHTML = rows.map(r => {
+        const pct = (r.amount / total) * 100;
+        const basis = {
+          "Telephony (SIP)": "105M connected minutes × SIP rate",
+          "GPU inference (ASR/LLM/TTS)": "Warm GPU-hours × blended $/hr × route scale",
+          "Media / voice plane": "LiveKit / SIP workers on GKE",
+          "GKE CPU (orchestrator/APIs)": "Conversation + business services",
+          "Managed data stores": "AlloyDB + Memorystore + Bigtable + BigQuery",
+          "Storage (recordings)": "Cloud Storage lifecycle for audio/transcripts",
+          "Messaging + observability": "Pub/Sub + metrics/logs/traces",
+          "DR / reserved overhead": "Idle/warm capacity and secondary region"
+        }[r.name];
+        return `<tr>
+          <td>${r.name}</td>
+          <td class="muted">${basis}</td>
+          <td class="num">${money(r.amount)}</td>
+          <td class="num">${pct.toFixed(1)}%</td>
+        </tr>`;
+      }).join("") + `<tr>
+        <td><strong>Total</strong></td>
+        <td></td>
+        <td class="num"><strong>${money(total)}</strong></td>
+        <td class="num"><strong>100%</strong></td>
+      </tr>`;
+    }
+
+    ["sipRate", "llmFrac", "gpuHour", "gpuHours"].forEach(id => {
+      $(id).addEventListener("input", compute);
+    });
+    compute();
+  </script>
+</body>
+</html>

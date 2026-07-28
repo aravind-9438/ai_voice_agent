@@ -1,0 +1,14 @@
+# Python environments and generated files
+.venv/
+__pycache__/
+*.py[cod]
+
+# IDE settings
+.idea/
+
+# Local runtime, evaluation, and recording artefacts
+.env
+*.log
+recordings/
+artifacts/
+reports/

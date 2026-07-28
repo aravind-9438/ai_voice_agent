@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Latency Analysis — AI Voice Collection Agent</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a222c;
+      --panel-2: #232d3a;
+      --text: #e8eef4;
+      --muted: #93a4b5;
+      --line: #2e3b4a;
+      --accent: #3db8a0;
+      --accent-2: #5b8def;
+      --warn: #e6a23c;
+      --danger: #e05c5c;
+      --ok: #4caf7a;
+      --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: radial-gradient(1200px 600px at 10% -10%, #1b2a33 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 24px 80px; }
+    h1 { font-size: 1.9rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 { font-size: 1.2rem; margin: 36px 0 14px; color: var(--text); }
+    h3 { font-size: 1rem; margin: 22px 0 10px; color: #d5dee8; }
+    .sub { color: var(--muted); margin: 0 0 28px; max-width: 70ch; }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #24343a;
+      color: var(--accent);
+      border: 1px solid #31554d;
+      margin-bottom: 14px;
+    }
+    .grid { display: grid; gap: 14px; }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 800px) {
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card .label { color: var(--muted); font-size: 0.82rem; }
+    .card .value { font-size: 1.55rem; font-weight: 650; margin-top: 4px; font-family: var(--mono); }
+    .card .hint { color: var(--muted); font-size: 0.8rem; margin-top: 6px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.92rem;
+    }
+    th { background: var(--panel-2); color: #c9d5e1; font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    .mono { font-family: var(--mono); }
+    .muted { color: var(--muted); }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .danger { color: var(--danger); }
+    .bar-row { display: grid; grid-template-columns: 180px 1fr 70px; gap: 12px; align-items: center; margin: 8px 0; }
+    .bar {
+      height: 18px;
+      background: #12181f;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+    }
+    .note {
+      background: #1b2430;
+      border-left: 3px solid var(--accent-2);
+      padding: 12px 14px;
+      margin: 16px 0;
+      color: #c5d1de;
+      font-size: 0.92rem;
+    }
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    @media (max-width: 800px) { .timeline { grid-template-columns: 1fr; } }
+    .step {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 92px;
+    }
+    .step .ms { font-family: var(--mono); color: var(--accent); font-weight: 650; }
+    .step .name { font-size: 0.85rem; margin-top: 4px; }
+    .footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; }
+    a { color: var(--accent-2); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge">Design budget · not measured production data</div>
+    <h1>Latency Analysis</h1>
+    <p class="sub">
+      End-to-end conversational turn latency for the AI Voice Collection Agent.
+      Targets and stage budgets follow the architecture README. Values are planning
+      hypotheses for interview review and must be validated with load tests.
+    </p>
+
+    <div class="grid grid-3">
+      <div class="card">
+        <div class="label">Primary SLO</div>
+        <div class="value ok">&lt; 800 ms</div>
+        <div class="hint">p95 · detected end-of-turn → first audio</div>
+      </div>
+      <div class="card">
+        <div class="label">Perceived latency</div>
+        <div class="value warn">1.0–1.3 s</div>
+        <div class="hint">p95 including endpointing delay</div>
+      </div>
+      <div class="card">
+        <div class="label">Barge-in stop</div>
+        <div class="value">&lt; 100 ms</div>
+        <div class="hint">Stop TTS + flush audio buffer</div>
+      </div>
+    </div>
+
+    <h2>1. What we measure</h2>
+    <div class="note">
+      <strong>Primary metric:</strong> time from <span class="mono">speech_end_detected</span>
+      to <span class="mono">first_chunk_played</span>.
+      Endpointing delay (<span class="mono">speech_end → speech_end_detected</span>) is reported
+      separately because it dominates perceived latency but is not part of the 800&nbsp;ms AI-pipeline SLO.
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Meaning</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="mono">speech_start</td><td>Customer begins speaking</td></tr>
+        <tr><td class="mono">speech_end</td><td>Acoustic end of utterance (ground truth / offline)</td></tr>
+        <tr><td class="mono">speech_end_detected</td><td>Endpoint detector decides turn is complete</td></tr>
+        <tr><td class="mono">asr_finalized</td><td>Committed ASR transcript available</td></tr>
+        <tr><td class="mono">prompt_ready</td><td>Orchestrator finished prompt assembly</td></tr>
+        <tr><td class="mono">llm_first_valid_output</td><td>First schema-valid LLM tokens / action</td></tr>
+        <tr><td class="mono">tts_first_chunk</td><td>First audio bytes from TTS</td></tr>
+        <tr><td class="mono">first_chunk_played</td><td>Customer hears first audio</td></tr>
+      </tbody>
+    </table>
+
+    <h2>2. Stage budget (p95 design target)</h2>
+    <p class="muted">These midpoints sum to ~520&nbsp;ms for the AI pipeline (excluding endpointing).</p>
+
+    <div class="card">
+      <div class="bar-row">
+        <div>Endpointing</div>
+        <div class="bar"><span style="width:70%; background:linear-gradient(90deg,#e6a23c,#c27d1f);"></span></div>
+        <div class="mono">200–500</div>
+      </div>
+      <div class="bar-row">
+        <div>ASR final</div>
+        <div class="bar"><span style="width:26%; background:linear-gradient(90deg,#5b8def,#3f6fd0);"></span></div>
+        <div class="mono">80–180</div>
+      </div>
+      <div class="bar-row">
+        <div>Orchestrator</div>
+        <div class="bar"><span style="width:4%; background:linear-gradient(90deg,#8b9cb0,#6d7f93);"></span></div>
+        <div class="mono">10–20</div>
+      </div>
+      <div class="bar-row">
+        <div>LLM TTFT</div>
+        <div class="bar"><span style="width:37%; background:linear-gradient(90deg,#3db8a0,#2a8f7c);"></span></div>
+        <div class="mono">120–250</div>
+      </div>
+      <div class="bar-row">
+        <div>TTS first audio</div>
+        <div class="bar"><span style="width:23%; background:linear-gradient(90deg,#7a6cf0,#5b4fd1);"></span></div>
+        <div class="mono">80–150</div>
+      </div>
+      <div class="bar-row">
+        <div>Network + buffer</div>
+        <div class="bar"><span style="width:12%; background:linear-gradient(90deg,#93a4b5,#6f8194);"></span></div>
+        <div class="mono">40–80</div>
+      </div>
+      <p class="hint muted" style="margin-top:12px;">Bar widths are relative to the endpointing upper bound (500&nbsp;ms). Units: milliseconds.</p>
+    </div>
+
+    <h2>3. Two latency paths</h2>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3 style="margin-top:0;">A. Simple conversational turn</h3>
+        <p class="muted">No tool call. Example: “Yes, Friday works.”</p>
+        <div class="timeline">
+          <div class="step"><div class="ms">~130 ms</div><div class="name">ASR</div></div>
+          <div class="step"><div class="ms">~15 ms</div><div class="name">Orchestrator</div></div>
+          <div class="step"><div class="ms">~180 ms</div><div class="name">LLM TTFT</div></div>
+          <div class="step"><div class="ms">~110 ms</div><div class="name">TTS</div></div>
+          <div class="step"><div class="ms">~60 ms</div><div class="name">Network</div></div>
+        </div>
+        <p style="margin-top:14px;"><span class="ok mono">≈ 495 ms</span> <span class="muted">pipeline · within 800&nbsp;ms SLO</span></p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">B. Tool-dependent turn</h3>
+        <p class="muted">Example: “How much do I owe?” → Loan API</p>
+        <div class="timeline">
+          <div class="step"><div class="ms">~130 ms</div><div class="name">ASR</div></div>
+          <div class="step"><div class="ms">~200 ms</div><div class="name">LLM → tool</div></div>
+          <div class="step"><div class="ms">~300–800 ms</div><div class="name">CRM / Loan</div></div>
+          <div class="step"><div class="ms">~150 ms</div><div class="name">LLM reply</div></div>
+          <div class="step"><div class="ms">~110 ms</div><div class="name">TTS</div></div>
+        </div>
+        <p style="margin-top:14px;"><span class="warn mono">≈ 0.9–1.4 s</span> <span class="muted">separate tool-turn SLO</span></p>
+      </div>
+    </div>
+
+    <h2>4. Component budgets &amp; dependencies</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Stage</th>
+          <th>p95 budget</th>
+          <th>Depends on</th>
+          <th>Risk if exceeded</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Endpointing</td>
+          <td class="mono">200–500 ms</td>
+          <td>VAD silence threshold, language, barge-in false positives</td>
+          <td class="warn">Feels slow even if AI pipeline is fast</td>
+        </tr>
+        <tr>
+          <td>ASR final</td>
+          <td class="mono">80–180 ms</td>
+          <td>GPU batching, model size, packet loss, code-switch</td>
+          <td class="warn">Wrong amounts/dates → bad tools</td>
+        </tr>
+        <tr>
+          <td>Orchestrator</td>
+          <td class="mono">10–20 ms</td>
+          <td>Redis session, prompt cache, policy checks</td>
+          <td class="ok">Usually not the bottleneck</td>
+        </tr>
+        <tr>
+          <td>LLM TTFT</td>
+          <td class="mono">120–250 ms</td>
+          <td>Warm pool, queue depth, KV/prefix cache, context length</td>
+          <td class="danger">Dominant under overload</td>
+        </tr>
+        <tr>
+          <td>TTS first audio</td>
+          <td class="mono">80–150 ms</td>
+          <td>Chunk size, voice cache, GPU saturation</td>
+          <td class="warn">Underruns / robotic start</td>
+        </tr>
+        <tr>
+          <td>Network + buffer</td>
+          <td class="mono">40–80 ms</td>
+          <td>Jitter buffer, RTP path, playback buffer</td>
+          <td class="warn">Too small → glitches; too large → lag</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>5. Why percentiles matter</h2>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="label">Invalid approach</div>
+        <p>Summing best-case stage averages and calling it “&lt;800&nbsp;ms end-to-end.”</p>
+        <p class="danger mono">p50_A + p50_B ≠ p50_total</p>
+      </div>
+      <div class="card">
+        <div class="label">Correct approach</div>
+        <p>Instrument the full turn with correlation IDs and report p50 / p95 / p99 under production-like concurrency, prompt lengths, and cancellation rates.</p>
+        <p class="ok mono">Measure end-to-end, then attribute</p>
+      </div>
+    </div>
+
+    <h2>6. Conditions required to hit the SLO</h2>
+    <ul>
+      <li>Warm GPU capacity (cold model load takes minutes, not milliseconds)</li>
+      <li>Bounded admission queues before TTFT collapses</li>
+      <li>Prefix / KV-cache reuse for repeated system prompts</li>
+      <li>Small-model routing for confirmations (“Yes / No / Friday”)</li>
+      <li>Incremental TTS (do not wait for full LLM sentence)</li>
+      <li>Direct streaming path — no Pub/Sub on the audio/token critical path</li>
+    </ul>
+
+    <h2>7. Timeout policy (orchestrator)</h2>
+    <table>
+      <thead>
+        <tr><th>Dependency</th><th>Timeout</th><th>On timeout</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>ASR partial</td><td class="mono">300 ms</td><td>Continue waiting for final / ask to repeat</td></tr>
+        <tr><td>LLM first token</td><td class="mono">600 ms</td><td>Retry once → fallback / transfer</td></tr>
+        <tr><td>Tool call</td><td class="mono">2 s</td><td>Safe retry only if idempotent</td></tr>
+        <tr><td>CRM read</td><td class="mono">1 s</td><td>Cache or apologize + transfer</td></tr>
+        <tr><td>SMS / payment link</td><td class="mono">3 s</td><td>Async retry; speak cached confirmation carefully</td></tr>
+      </tbody>
+    </table>
+
+    <h2>8. Interview takeaway</h2>
+    <div class="note">
+      The system targets <strong>&lt;800&nbsp;ms p95</strong> from detected end-of-turn to first audio.
+      Honest perceived latency is closer to <strong>1.0–1.3&nbsp;s</strong> once endpointing is included.
+      Tool turns have a separate SLO. Meeting these numbers is a capacity and queueing problem
+      as much as a model problem: warm GPUs, admission control, and streaming cancellation matter more
+      than shaving a few milliseconds from a single stage.
+    </div>
+
+    <div class="footer">
+      AI Voice Collection Agent · Latency Analysis · Planning document ·
+      <a href="cost-analysis.html">Cost analysis</a> ·
+      <a href="../README.md">README</a>
+    </div>
+  </div>
+</body>
+</html>
